@@ -573,7 +573,7 @@ body.lite .cam video,body.lite .cam canvas,body.lite .cam .camimg{filter:none}
       <div><dt>展示</dt><dd><a href="https://instagram.com/egg___0141" target="_blank" rel="noopener">KITANO YUTO</a></dd></div>
       <div><dt>WEB</dt><dd><a href="https://instagram.com/churroigc" target="_blank" rel="noopener">TANAKA RYUKI</a></dd></div>
       <div><dt>アカウント</dt><dd><a href="https://instagram.com/hakuchumu_phenomenon" target="_blank" rel="noopener">@hakuchumu_phenomenon</a></dd></div>
-      <div><dt>バージョン</dt><dd>v1.1.1</dd></div>
+      <div><dt>バージョン</dt><dd>v1.1.2</dd></div>
       <div><dt>公開日</dt><dd>2026.10.05</dd></div>
       <div><dt>サウンド</dt><dd>
         <button type="button" id="soundToggle" class="sw" role="switch" aria-checked="false">
@@ -1898,7 +1898,6 @@ if(!RM){
     l.classList.add('glitch'); setTimeout(() => l.classList.remove('glitch'), 260);
   }, 3300);
 }
-
 /* =====================================================================
    7. 導入演出（机と椅子が落ちて積み上がる → タップで爆発的に弾け飛ぶ）
    ===================================================================== */
@@ -1910,49 +1909,17 @@ function introResize(){
   const cv = $('#introCanvas'); intro.dpr = Math.min(devicePixelRatio || 1, LITE ? 1.5 : 2); intro.W = innerWidth; intro.H = innerHeight;
   cv.width = intro.W*intro.dpr; cv.height = intro.H*intro.dpr;
 }
-function furniture(kind, u){
-  const wood = '#c2ab6c', dark = '#6a6a6a', pal = ['#0000ff','#f7941d','#29abe2','#ff00ff','#ffff00','#00ff00','#39b54a','#93278f','#b3b3b3'];
-  if(kind === 'desk') return [
-    { x:0, y:-.75*u, w:3.2*u, h:.26*u, c:wood }, { x:-1.3*u, y:.1*u, w:.22*u, h:1.5*u, c:dark },
-    { x:1.3*u, y:.1*u, w:.22*u, h:1.5*u, c:dark }, { x:0, y:.42*u, w:2.4*u, h:.18*u, c:'#8f8f8f' } ];
-  if(kind === 'chair'){ const c = pal[Math.floor(Math.random()*pal.length)]; return [
-    { x:0, y:0, w:1.3*u, h:.24*u, c }, { x:-.55*u, y:-.75*u, w:.24*u, h:1.4*u, c },
-    { x:-.5*u, y:.55*u, w:.18*u, h:.9*u, c:dark }, { x:.5*u, y:.55*u, w:.18*u, h:.9*u, c:dark } ]; }
-  if(kind === 'box') return [ { x:0, y:0, w:1.2*u, h:1*u, c:'#b3b3b3' } ];
-  return [ { x:0, y:0, w:.9*u, h:2.4*u, c:'#8a8a8a' } ]; // locker
-}
 function spawnOne(){
-  const { W, u } = intro, r = Math.random(), kind = r < .3 ? 'desk' : r < .8 ? 'chair' : r < .9 ? 'box' : 'locker';
-  const x = W*(.5 + (Math.random()-.5)*.56), y = -u*(2.5 + Math.random()*2.5), M = intro.M, tex = pickIntroTexture(), specs = tex ? texSpecs(tex) : furniture(kind, u);
-  let b;
-  if(M){
-    const parts = specs.map(p => M.Bodies.rectangle(x+p.x, y+p.y, p.w, p.h, { render:{ fillStyle:p.c } }));
-    b = parts.length > 1 ? M.Body.create({ parts, friction:.7, restitution:.12, frictionAir:.004 }) : parts[0];
-    b.friction = .7; b.restitution = .12;
-    M.Body.setAngle(b, rand(-.8,.8)); M.Body.setAngularVelocity(b, rand(-.05,.05)); M.Body.setVelocity(b, { x:rand(-1.5,1.5), y:rand(0,3) });
-    M.Composite.add(intro.engine.world, b);
-  }else{ // Matter.js が読めない時の簡易物理
-    let maxY = -1e9; specs.forEach(p => { maxY = Math.max(maxY, p.y+p.h/2); });
-    b = { mini:true, x, y, vx:rand(-1,1), vy:0, a:rand(-.8,.8), va:rand(-.05,.05), bottom:maxY, stack:(intro.bodies.length%4)*u*.5*Math.random(),
-          parts:specs.map(p => ({ lx:p.x, ly:p.y, w:p.w, h:p.h, vertices:[{},{},{},{}], render:{ fillStyle:p.c } })) };
-  }
-  if(tex){ b.tex = tex.img; b.texW = tex.w; b.texH = tex.h; }      // ★追加
-  intro.bodies.push(b); intro.spawned++;
-}
-function miniStep(b){
-  if(!intro.exploded){
-    b.vy += .8; b.x += b.vx; b.y += b.vy; b.a += b.va;
-    const rest = intro.floorY - b.bottom - b.stack;
-    if(b.y > rest){ b.y = rest; b.vy *= -.2; b.vx *= .7; b.va *= .6; }
-  }else{ b.vy += .25; b.x += b.vx; b.y += b.vy; b.a += b.va; }
-  const c = Math.cos(b.a), s = Math.sin(b.a);
-  for(const p of b.parts){
-    const hw = p.w/2, hh = p.h/2;
-    [[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].forEach((q,i) => {
-      const lx = p.lx + q[0], ly = p.ly + q[1];
-      p.vertices[i].x = b.x + lx*c - ly*s; p.vertices[i].y = b.y + lx*s + ly*c;
-    });
-  }
+  intro.spawned++;                      // 生成しない場合も数える（増えないと導入が先に進まない）
+  const M = intro.M, tex = pickIntroTexture();
+  if(!M || !tex) return;                // Matter.js か画像が無ければ何も降らせない
+  const { W, u } = intro;
+  const x = W*(.5 + (Math.random()-.5)*.56), y = -u*(2.5 + Math.random()*2.5);
+  const b = M.Bodies.rectangle(x, y, tex.w*INTRO_TEX.hit, tex.h*INTRO_TEX.hit, { friction:.7, restitution:.12 });
+  M.Body.setAngle(b, rand(-.8,.8)); M.Body.setAngularVelocity(b, rand(-.05,.05)); M.Body.setVelocity(b, { x:rand(-1.5,1.5), y:rand(0,3) });
+  M.Composite.add(intro.engine.world, b);
+  b.tex = tex.img; b.texW = tex.w; b.texH = tex.h;      // ★追加
+  intro.bodies.push(b);
 }
 /* ★追加①: 画像テクスチャの先読みと生成補助 */
 const INTRO_IMGS = []; let introTexN = 0;
@@ -1968,7 +1935,7 @@ function preloadIntroTextures(timeout = 4000){
     .then(() => { INTRO_IMGS.length = 0; slots.forEach(im => im && INTRO_IMGS.push(im)); });
 }
 function pickIntroTexture(){
-  if(!INTRO_IMGS.length || Math.random() >= INTRO_TEX.ratio) return null;
+  if(!INTRO_IMGS.length) return null;
   const im = INTRO_TEX.order === 'cycle' ? INTRO_IMGS[introTexN++ % INTRO_IMGS.length] : INTRO_IMGS[Math.floor(Math.random()*INTRO_IMGS.length)];
   const ref = INTRO_TEX.relative
     ? Math.max(...INTRO_IMGS.map(i => Math.max(i.naturalWidth, i.naturalHeight)))   // 全画像の最大の長辺を基準 → 画像同士の大きさの比を維持
@@ -1976,12 +1943,9 @@ function pickIntroTexture(){
   const k = INTRO_TEX.size * intro.u / ref;
   return { img:im, w:im.naturalWidth*k, h:im.naturalHeight*k };
 }
-const texSpecs = t => [{ x:0, y:0, w:t.w*INTRO_TEX.hit, h:t.h*INTRO_TEX.hit, c:'#000' }];
 function drawTex(ctx, b){
-  const x = b.mini ? b.x : b.position.x, y = b.mini ? b.y : b.position.y, a = b.mini ? b.a : b.angle;
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.drawImage(b.tex, -b.texW/2, -b.texH/2, b.texW, b.texH); ctx.restore();
+  ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle); ctx.drawImage(b.tex, -b.texW/2, -b.texH/2, b.texW, b.texH); ctx.restore();
 }
-function drawParts(b){ return b.mini ? b.parts : (b.parts.length > 1 ? b.parts.slice(1) : b.parts); }
 
 function introInit(qrKey){
   intro.qrKey = qrKey; intro.ctx = $('#introCanvas').getContext('2d'); introResize();
@@ -2013,15 +1977,10 @@ function explode(px, py){
   if(M){ M.Composite.remove(intro.engine.world, intro.walls); intro.engine.gravity.y = .22; }
   const boost = W > 700 ? 1.3 : 1;
   for(const b of intro.bodies){
-    if(b.mini){
-      const dx = b.x-px, dy = b.y-py, d = Math.hypot(dx,dy) || 1, sp = rand(26,50)*boost;
-      b.vx = dx/d*sp + rand(-4,4); b.vy = dy/d*sp + rand(-4,4) - 6; b.va = rand(-.5,.5);
-    }else{
-      b.parts.forEach(p => { p.collisionFilter.mask = 0; });
-      const dx = b.position.x-px, dy = b.position.y-py, d = Math.hypot(dx,dy) || 1, sp = rand(26,50)*boost;
-      M.Body.setVelocity(b, { x:dx/d*sp + rand(-4,4), y:dy/d*sp + rand(-4,4) - 6 });
-      M.Body.setAngularVelocity(b, rand(-.5,.5));
-    }
+    b.collisionFilter.mask = 0;
+    const dx = b.position.x-px, dy = b.position.y-py, d = Math.hypot(dx,dy) || 1, sp = rand(26,50)*boost;
+    M.Body.setVelocity(b, { x:dx/d*sp + rand(-4,4), y:dy/d*sp + rand(-4,4) - 6 });
+    M.Body.setAngularVelocity(b, rand(-.5,.5));
   }
   intro.maxR = Math.hypot(Math.max(px, W-px), Math.max(py, H-py)) + 90;
   intro.rings.push({ t0:now });
@@ -2067,18 +2026,11 @@ function introTick(now, dt){
   if(M){
     M.Engine.update(intro.engine, Math.min(dt || 16.7, 33));
     if(!intro.exploded) for(const b of intro.bodies){ const v = b.velocity, sp = Math.hypot(v.x,v.y); if(sp > 22) M.Body.setVelocity(b, { x:v.x*22/sp, y:v.y*22/sp }); }
-  }else for(const b of intro.bodies) miniStep(b);
+  }
 
   // 描画
   ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, intro.u*.04); ctx.strokeStyle = '#141414';
-  for(const b of intro.bodies){
-    if(b.tex){ drawTex(ctx, b); continue; }                            // ★追加
-    for(const p of drawParts(b)){
-      ctx.beginPath(); p.vertices.forEach((v,i) => i ? ctx.lineTo(v.x,v.y) : ctx.moveTo(v.x,v.y)); ctx.closePath();
-      ctx.fillStyle = p.render.fillStyle; ctx.fill(); ctx.stroke();
-    }
-  }
+  for(const b of intro.bodies) drawTex(ctx, b);                          // ★追加
   if(intro.exploded){
     const age = (now - intro.exT)/1000, a = clamp(age/1.0, 0, 1), R = easeOutCubic(a)*intro.maxR;
     // 壁紙が爆心地から剥がれていく
@@ -2094,7 +2046,6 @@ function introTick(now, dt){
     if(age > 2.6) finishIntro();
   }
 }
-
 /* =====================================================================
    8. メインループ
    ===================================================================== */
